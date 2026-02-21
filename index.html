@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM & PyTorch 八股题库 — 从入门到精通</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --card: #16213e;
+    --border: #0f3460;
+    --accent: #e94560;
+    --accent2: #533483;
+    --text: #eaeaea;
+    --muted: #888;
+    --green: #4ecca3;
+    --red: #e94560;
+    --yellow: #f5a623;
+    --blue: #4fc3f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* Header */
+  header {
+    background: linear-gradient(135deg, #0f3460, #533483, #e94560);
+    padding: 2rem 1rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    position: relative;
+    text-shadow: 0 2px 20px rgba(0,0,0,0.5);
+  }
+  header p {
+    margin-top: 0.5rem;
+    color: rgba(255,255,255,0.8);
+    font-size: 1rem;
+    position: relative;
+  }
+
+  /* Layout */
+  .container { max-width: 900px; margin: 0 auto; padding: 2rem 1rem; }
+
+  /* Module selector */
+  .modules {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .module-btn {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    color: var(--text);
+  }
+  .module-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .module-btn.active { border-color: var(--accent); background: rgba(233,69,96,0.1); }
+  .module-btn .icon { font-size: 2rem; margin-bottom: 0.5rem; }
+  .module-btn .name { font-weight: 700; font-size: 1rem; }
+  .module-btn .count { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; }
+  .module-btn .tag {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .tag.easy { background: rgba(78,204,163,0.2); color: var(--green); }
+  .tag.medium { background: rgba(245,166,35,0.2); color: var(--yellow); }
+  .tag.hard { background: rgba(233,69,96,0.2); color: var(--red); }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    gap: 1.5rem;
+    background: var(--card);
+    border-radius: 12px;
+    padding: 1rem 1.5rem;
+    margin-bottom: 2rem;
+    border: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .stat { text-align: center; }
+  .stat-value { font-size: 1.75rem; font-weight: 800; color: var(--accent); }
+  .stat-label { font-size: 0.8rem; color: var(--muted); }
+
+  /* Progress */
+  .progress-wrap { margin-bottom: 2rem; }
+  .progress-info { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--muted); }
+  .progress-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 3px; transition: width 0.4s ease; }
+
+  /* Question card */
+  .question-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .q-meta {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .q-num { color: var(--muted); font-size: 0.85rem; }
+  .badge {
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .badge.theory { background: rgba(79,195,247,0.2); color: var(--blue); }
+  .badge.code { background: rgba(83,52,131,0.2); color: #a78bfa; }
+  .badge.easy { background: rgba(78,204,163,0.2); color: var(--green); }
+  .badge.medium { background: rgba(245,166,35,0.2); color: var(--yellow); }
+  .badge.hard { background: rgba(233,69,96,0.2); color: var(--red); }
+
+  .q-text {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
+    line-height: 1.7;
+  }
+  .q-code {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 1rem;
+    font-family: 'Fira Code', 'Courier New', monospace;
+    font-size: 0.875rem;
+    white-space: pre;
+    overflow-x: auto;
+    margin: 1rem 0;
+    color: #c9d1d9;
+    line-height: 1.5;
+  }
+
+  /* Options */
+  .options { display: grid; gap: 0.75rem; }
+  .option {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    font-size: 0.95rem;
+    color: var(--text);
+    text-align: left;
+  }
+  .option:hover:not(.disabled) { border-color: var(--accent2); background: rgba(83,52,131,0.15); }
+  .option .opt-key {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    background: var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.85rem;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .option .opt-text { padding-top: 3px; line-height: 1.5; }
+  .option.correct { border-color: var(--green); background: rgba(78,204,163,0.1); }
+  .option.correct .opt-key { background: var(--green); color: #0f0f1a; }
+  .option.wrong { border-color: var(--red); background: rgba(233,69,96,0.1); }
+  .option.wrong .opt-key { background: var(--red); color: #fff; }
+  .option.disabled { cursor: default; }
+
+  /* Explanation */
+  .explanation {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    background: rgba(78,204,163,0.08);
+    border-left: 4px solid var(--green);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    animation: fadeIn 0.3s ease;
+  }
+  .explanation.wrong-exp {
+    background: rgba(233,69,96,0.08);
+    border-left-color: var(--red);
+  }
+  .explanation strong { color: var(--green); }
+  .explanation.wrong-exp strong { color: var(--red); }
+  .exp-code {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 0.75rem;
+    font-family: 'Fira Code', 'Courier New', monospace;
+    font-size: 0.8rem;
+    white-space: pre;
+    overflow-x: auto;
+    margin-top: 0.75rem;
+    color: #c9d1d9;
+  }
+
+  /* Buttons */
+  .btn {
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    border: none;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.95rem;
+    transition: all 0.15s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    color: white;
+  }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-ghost {
+    background: transparent;
+    border: 2px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+
+  .action-row {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  /* Result screen */
+  .result-card {
+    text-align: center;
+    padding: 3rem 2rem;
+    background: var(--card);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+  }
+  .result-score { font-size: 4rem; font-weight: 800; margin: 1rem 0; }
+  .result-label { color: var(--muted); margin-bottom: 2rem; }
+  .result-breakdown {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin: 2rem 0;
+  }
+  .breakdown-item { padding: 1rem; background: var(--surface); border-radius: 10px; }
+  .breakdown-val { font-size: 1.75rem; font-weight: 800; }
+  .breakdown-lbl { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+
+  /* Welcome screen */
+  .welcome {
+    text-align: center;
+    padding: 3rem 1rem;
+  }
+  .welcome h2 { font-size: 1.5rem; margin-bottom: 1rem; }
+  .welcome p { color: var(--muted); max-width: 500px; margin: 0 auto; }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 2rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+    margin-top: 4rem;
+  }
+
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.5rem; }
+    .question-card { padding: 1.25rem; }
+    .result-breakdown { grid-template-columns: repeat(3, 1fr); }
+    .result-score { font-size: 3rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧠 LLM & PyTorch 八股题库</h1>
+  <p>从入门到精通 · 选择题刷题 · 含代码题与理论解析</p>
+</header>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat">
+      <div class="stat-value" id="statTotal">0</div>
+      <div class="stat-label">已答题数</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:var(--green)" id="statCorrect">0</div>
+      <div class="stat-label">答对</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:var(--red)" id="statWrong">0</div>
+      <div class="stat-label">答错</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:var(--yellow)" id="statRate">—</div>
+      <div class="stat-label">正确率</div>
+    </div>
+  </div>
+
+  <!-- Module selector -->
+  <div class="modules" id="moduleGrid"></div>
+
+  <!-- Quiz area -->
+  <div id="quizArea"></div>
+
+</div>
+
+<footer>
+  Built for Yvette · LLM八股 + PyTorch从入门到精通 · 持续更新中
+</footer>
+
+<script>
+// ============================================================
+// QUESTION BANK
+// ============================================================
+const MODULES = [
+  {
+    id: 'llm-basic',
+    name: 'LLM 入门基础',
+    icon: '🤖',
+    tag: 'easy',
+    questions: [
+      {
+        text: 'Transformer 模型的核心机制是什么？',
+        type: 'theory', level: 'easy',
+        options: ['卷积神经网络 (CNN)', '自注意力机制 (Self-Attention)', '递归神经网络 (RNN)', '图神经网络 (GNN)'],
+        answer: 1,
+        explanation: '<strong>✅ 自注意力机制</strong>是 Transformer 的核心。它允许模型在计算每个位置的表示时，关注输入序列中所有位置的信息，不受距离限制，解决了 RNN 的长程依赖问题。注意力公式：Attention(Q,K,V) = softmax(QK^T / √d_k) × V'
+      },
+      {
+        text: 'BERT 和 GPT 的主要区别是什么？',
+        type: 'theory', level: 'easy',
+        options: [
+          'BERT 是单向语言模型，GPT 是双向语言模型',
+          'BERT 是双向 Encoder，GPT 是单向 Decoder',
+          'BERT 用于生成任务，GPT 用于分类任务',
+          'BERT 基于 RNN，GPT 基于 Transformer'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ BERT 是双向 Encoder，GPT 是单向 Decoder。</strong> BERT 使用 Masked Language Model (MLM) 进行预训练，可以看到前后文，适合理解任务（分类、NER等）。GPT 是自回归语言模型，只能看到左侧上下文，适合生成任务。'
+      },
+      {
+        text: 'Tokenization 中，"Subword" 方法的代表算法是？',
+        type: 'theory', level: 'easy',
+        options: ['Word-level Tokenization', 'Character-level Tokenization', 'Byte Pair Encoding (BPE)', 'Sentence-level Tokenization'],
+        answer: 2,
+        explanation: '<strong>✅ Byte Pair Encoding (BPE)</strong> 是最常用的 Subword 方法，被 GPT-2、GPT-3、LLaMA 等模型采用。它通过迭代合并最频繁出现的字符对来构建词表，平衡了词表大小和序列长度，能处理未登录词 (OOV)。'
+      },
+      {
+        text: '以下哪个不是大语言模型的预训练任务？',
+        type: 'theory', level: 'easy',
+        options: ['Masked Language Modeling (MLM)', 'Causal Language Modeling (CLM)', 'Next Sentence Prediction (NSP)', 'Named Entity Recognition (NER)'],
+        answer: 3,
+        explanation: '<strong>✅ NER（命名实体识别）</strong>是下游任务，不是预训练任务。MLM 是 BERT 的预训练任务；CLM（因果语言建模）是 GPT 系列的预训练任务；NSP 是 BERT 的另一个预训练辅助任务（预测两句话是否相邻）。'
+      },
+      {
+        text: 'Positional Encoding 在 Transformer 中的作用是？',
+        type: 'theory', level: 'easy',
+        options: [
+          '减少模型参数量',
+          '加速模型训练速度',
+          '为模型提供序列中位置的信息',
+          '对输入做归一化处理'
+        ],
+        answer: 2,
+        explanation: '<strong>✅ 提供位置信息。</strong> Self-Attention 本身是排列不变的（permutation-invariant），无法感知位置。Positional Encoding 将位置信息编码加到词嵌入上。原始 Transformer 使用正弦/余弦函数；现代 LLM 多用 RoPE (Rotary Position Embedding) 或 ALiBi。'
+      },
+      {
+        text: 'GPT 系列模型使用的是哪种 Transformer 结构？',
+        type: 'theory', level: 'easy',
+        options: ['Encoder-only', 'Decoder-only', 'Encoder-Decoder', 'Bidirectional Encoder'],
+        answer: 1,
+        explanation: '<strong>✅ Decoder-only。</strong> GPT 系列（GPT-1/2/3/4）、LLaMA、Mistral、ChatGLM 等主流生成式 LLM 都采用 Decoder-only 架构。Encoder-Decoder 代表是 T5、BART；Encoder-only 代表是 BERT、RoBERTa。'
+      },
+      {
+        text: '什么是 "幻觉"（Hallucination）问题？',
+        type: 'theory', level: 'easy',
+        options: [
+          '模型训练速度过慢',
+          '模型生成看似合理但实际错误或捏造的信息',
+          '模型无法理解长文本',
+          '模型对敏感内容的过度拒绝'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ 幻觉指模型生成看似合理但不真实的内容。</strong> 例如编造不存在的论文引用、虚构事实等。原因包括：训练数据噪声、模型过度自信、生成概率机制等。缓解方法：RAG（检索增强生成）、RLHF、知识图谱辅助等。'
+      },
+      {
+        text: 'Softmax 函数的作用是什么？',
+        type: 'theory', level: 'easy',
+        options: [
+          '将输入归一化到 [-1, 1] 范围',
+          '将任意实数向量转换为概率分布（和为1）',
+          '对输入进行稀疏化处理',
+          '计算两个向量的余弦相似度'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ Softmax 将任意实数向量转换为概率分布。</strong> 公式：softmax(x_i) = exp(x_i) / Σ exp(x_j)。在 Transformer 中，Softmax 用于计算注意力权重（对每个 query 位置的 key 得分做归一化）以及最终的词汇表预测概率。'
+      },
+      {
+        text: 'LayerNorm 相比 BatchNorm 的优势是什么？',
+        type: 'theory', level: 'medium',
+        options: [
+          'LayerNorm 训练速度更快',
+          'LayerNorm 不依赖 batch size，适合序列模型',
+          'LayerNorm 参数量更少',
+          'LayerNorm 对图像任务更友好'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ LayerNorm 不依赖 batch size。</strong> BatchNorm 在 batch 维度上归一化，对 NLP 任务（序列长度不固定、小 batch）效果差。LayerNorm 在特征维度上归一化，独立处理每个样本，不受 batch size 影响，是 Transformer 的标配。'
+      },
+      {
+        text: 'Temperature 参数在文本生成中的作用是？',
+        type: 'theory', level: 'easy',
+        options: [
+          'T=0 生成最随机，T=∞ 生成最确定',
+          'T 越高生成越随机，T 趋近 0 则越确定性',
+          'T 只影响生成速度，不影响内容',
+          'T 用于控制模型的最大生成长度'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ Temperature 控制生成随机性。</strong> 实现方式：将 logits 除以 T 再做 softmax。T=1 为标准采样；T<1 分布更"尖锐"，倾向于高概率词（更确定）；T>1 分布更"平坦"，增加多样性；T→0 退化为 greedy decoding（每次选最大概率词）。'
+      }
+    ]
+  },
+  {
+    id: 'llm-advanced',
+    name: 'LLM 进阶理论',
+    icon: '🔬',
+    tag: 'hard',
+    questions: [
+      {
+        text: 'RLHF（基于人类反馈的强化学习）的完整流程是？',
+        type: 'theory', level: 'hard',
+        options: [
+          '预训练 → 直接部署',
+          '预训练 → SFT（监督微调）→ 训练奖励模型 → PPO 优化',
+          '预训练 → 对抗训练 → 量化部署',
+          '数据标注 → 奖励模型 → 直接蒸馏'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ RLHF 三阶段：SFT → RM → PPO。</strong><br>1) <strong>SFT</strong>: 用高质量对话数据对预训练模型做监督微调<br>2) <strong>RM 训练</strong>: 收集人工排序数据，训练奖励模型打分<br>3) <strong>PPO</strong>: 用强化学习（PPO 算法）优化策略模型，使奖励模型分数最大化，同时用 KL 散度防止偏离预训练分布过远。ChatGPT、InstructGPT 均采用此流程。'
+      },
+      {
+        text: 'Flash Attention 相比标准 Attention 的核心优化是什么？',
+        type: 'theory', level: 'hard',
+        options: [
+          '减少了注意力头的数量',
+          '使用 IO-aware 算法减少 HBM 读写次数，避免 O(N²) 显存占用',
+          '将 Attention 近似为线性复杂度',
+          '用卷积替代矩阵乘法'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ Flash Attention 是 IO-aware 的注意力实现。</strong> 标准 Attention 需要将 N×N 注意力矩阵写回 HBM（显存），FlashAttention 通过分块计算（tiling），在 SRAM 上完成整个 softmax+matmul 操作，<strong>不实例化完整 N×N 矩阵</strong>，显存从 O(N²) 降至 O(N)，速度提升 2-4x。'
+      },
+      {
+        text: 'LoRA（Low-Rank Adaptation）的核心思想是？',
+        type: 'theory', level: 'medium',
+        options: [
+          '对所有权重矩阵进行量化压缩',
+          '冻结原始权重，用两个低秩矩阵 A、B 的乘积来近似权重更新 ΔW',
+          '随机丢弃部分 Attention 头',
+          '用知识蒸馏将大模型压缩到小模型'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ LoRA 用低秩矩阵近似权重更新。</strong> 公式：W\' = W + ΔW = W + BA，其中 B∈R^(d×r)，A∈R^(r×k)，r≪min(d,k)。优点：可训练参数量极小（通常只有原来 0.1%），训练完后 BA 可合并回 W，推理无额外开销。现在主流的 QLoRA 还在此基础上加入量化，可在单卡上微调 70B 模型。'
+      },
+      {
+        text: 'Grouped Query Attention (GQA) 与 Multi-Head Attention (MHA) 的区别是？',
+        type: 'theory', level: 'hard',
+        options: [
+          'GQA 没有 Value 矩阵',
+          'GQA 让多个 Query head 共享同一组 K、V head，减少 KV Cache 大小',
+          'GQA 将 Attention 并行化到多个 GPU',
+          'GQA 用线性近似替代 Softmax'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ GQA 共享 K、V Head。</strong> 传统 MHA：Q/K/V 各有 h 个头。MQA（Multi-Query Attention）：K/V 只有 1 个头，推理快但质量下降。GQA 是折中：将 h 个 Q head 分成 g 组，每组共享 1 对 K/V head（g 个 KV head），在推理速度（KV Cache 减小 h/g 倍）和模型质量之间取平衡。LLaMA-2/3、Mistral 等都采用 GQA。'
+      },
+      {
+        text: 'KV Cache 的作用是什么？',
+        type: 'theory', level: 'medium',
+        options: [
+          '缓存训练数据以加速数据加载',
+          '在自回归生成时缓存历史 token 的 Key/Value，避免重复计算',
+          '存储模型权重的量化版本',
+          '缓存梯度以加速反向传播'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ KV Cache 避免自回归生成中的重复计算。</strong> 生成第 t 个 token 时，前 t-1 个 token 的 K/V 已计算过，可以缓存复用。没有 KV Cache 时每步生成需 O(t) 复杂度重新计算，有了 KV Cache 则每步 O(1)，整体从 O(n²) 降至 O(n)。代价是显存消耗随序列长度线性增长。'
+      },
+      {
+        text: 'DPO（Direct Preference Optimization）相比 RLHF 的优势是？',
+        type: 'theory', level: 'hard',
+        options: [
+          'DPO 需要更多人工标注数据',
+          'DPO 将 RLHF 目标转化为分类问题，无需训练独立的奖励模型和 RL 优化',
+          'DPO 生成质量更高，但速度更慢',
+          'DPO 只能用于小型模型'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ DPO 消除了 RL 训练的复杂性。</strong> 它证明 RLHF 的最优策略可以用闭合形式表达，将偏好学习直接转化为在对比数据对（chosen vs rejected）上的二分类损失，无需单独训练奖励模型、无需 PPO 的繁复 RL 循环。更简单、更稳定、计算开销更小，是目前主流的对齐方法之一。'
+      },
+      {
+        text: 'Mixtral 模型采用的 MoE（Mixture of Experts）架构核心是？',
+        type: 'theory', level: 'hard',
+        options: [
+          '将模型并行分布在多个节点，每节点处理不同任务',
+          '每层有多个 FFN 专家，通过路由网络为每个 token 选择 Top-K 个专家计算',
+          '将 Attention 和 FFN 的职责分离到不同模型',
+          '使用蒸馏从大模型中提取多个小模型'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ MoE 用稀疏激活提升参数效率。</strong> 每个 Transformer 层的 FFN 被替换为 N 个并行的 FFN（专家），路由网络（通常是简单的线性层+softmax）为每个 token 选择 Top-K（通常 K=2）个专家计算。Mixtral 8x7B 有 8 个专家，每次激活 2 个，总参数 46B 但计算量等效 13B，实现了"大参数量、低计算量"的效率平衡。'
+      },
+      {
+        text: 'RoPE（Rotary Position Embedding）的核心特性是？',
+        type: 'theory', level: 'hard',
+        options: [
+          '是绝对位置编码，为每个位置学习一个向量',
+          '通过旋转矩阵编码相对位置，使注意力得分天然编码相对距离',
+          '是可学习的位置编码，随训练更新',
+          '在 embedding 维度上添加可学习的位置偏置'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ RoPE 通过旋转编码相对位置。</strong> 对 Q/K 向量在二维子空间中做旋转，旋转角度与位置成比例。这使得 QK^T 的内积只依赖于两个 token 的<strong>相对位置差</strong>，而非绝对位置，天然支持外推。LLaMA/Qwen/ChatGLM 等主流 LLM 广泛采用。基于 RoPE 的上下文长度扩展方法（YaRN、LongRoPE 等）也由此衍生。'
+      }
+    ]
+  },
+  {
+    id: 'pytorch-basic',
+    name: 'PyTorch 基础',
+    icon: '🔥',
+    tag: 'easy',
+    questions: [
+      {
+        text: '以下代码的输出是什么？\n\nimport torch\nx = torch.tensor([1.0, 2.0, 3.0])\ny = x * 2\nprint(y.shape, y.dtype)',
+        type: 'code', level: 'easy',
+        code: 'import torch\nx = torch.tensor([1.0, 2.0, 3.0])\ny = x * 2\nprint(y.shape, y.dtype)',
+        options: ['torch.Size([3]) torch.int64', 'torch.Size([3]) torch.float32', 'torch.Size([1, 3]) torch.float32', '报错：不支持 tensor * int'],
+        answer: 1,
+        explanation: '<strong>✅ torch.Size([3]) torch.float32</strong><br>torch.tensor([1.0, 2.0, 3.0]) 创建 float32 类型张量（因为包含小数点）。与整数 2 相乘，PyTorch 会广播，结果保持 float32。shape 为 [3]，一维张量。'
+      },
+      {
+        text: 'requires_grad=True 的作用是什么？',
+        type: 'theory', level: 'easy',
+        options: [
+          '让张量值固定不变',
+          '告诉 PyTorch 需要对该张量计算梯度（用于反向传播）',
+          '让张量存储在 GPU 上',
+          '将张量转换为可序列化格式'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ requires_grad=True 开启梯度追踪。</strong> PyTorch 会构建计算图，在 .backward() 时计算该张量的梯度，存在 .grad 属性中。模型参数默认 requires_grad=True，推理时用 torch.no_grad() 关闭以节省内存和计算。'
+      },
+      {
+        text: '以下代码中，loss.backward() 后，x.grad 的值是？',
+        type: 'code', level: 'easy',
+        code: 'x = torch.tensor(3.0, requires_grad=True)\ny = x ** 2\nloss = y * 2\nloss.backward()',
+        options: ['6.0', '9.0', '12.0', '3.0'],
+        answer: 2,
+        explanation: '<strong>✅ x.grad = 12.0</strong><br>计算：loss = 2 * x²<br>∂loss/∂x = 2 * 2x = 4x<br>x=3 时，梯度 = 4×3 = <strong>12.0</strong>'
+      },
+      {
+        text: 'nn.Linear(in_features=4, out_features=8) 的参数量是多少？',
+        type: 'code', level: 'easy',
+        code: 'layer = nn.Linear(in_features=4, out_features=8)\n# 总参数量是多少？',
+        options: ['32', '40', '48', '64'],
+        answer: 1,
+        explanation: '<strong>✅ 40 个参数。</strong><br>权重矩阵 W: shape [8, 4] = 32 个参数<br>偏置 b: shape [8] = 8 个参数<br>总计：32 + 8 = <strong>40</strong><br>可用 sum(p.numel() for p in layer.parameters()) 验证。'
+      },
+      {
+        text: 'torch.no_grad() 的正确使用场景是？',
+        type: 'theory', level: 'easy',
+        options: [
+          '训练阶段，在每个 batch 前重置梯度',
+          '推理（inference）阶段，关闭梯度计算以节省内存',
+          '当张量不需要 GPU 加速时使用',
+          '在多 GPU 训练时同步梯度'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ torch.no_grad() 用于推理阶段。</strong> 推理时不需要计算梯度，使用 no_grad 可以：①不构建计算图，节省内存；②加速前向传播（约减少 50% 内存）。常见用法：<br><code>with torch.no_grad():\n    outputs = model(inputs)</code>'
+      },
+      {
+        text: 'optimizer.zero_grad() 为什么要在每个训练步骤中调用？',
+        type: 'theory', level: 'easy',
+        options: [
+          '清除模型权重，重新初始化',
+          'PyTorch 默认梯度累积，zero_grad() 清除上一步的梯度防止累积',
+          '将梯度从 GPU 移回 CPU',
+          '重置学习率 scheduler'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ PyTorch 梯度默认累积，需手动清零。</strong> 标准训练循环：<br>① optimizer.zero_grad()  # 清除旧梯度<br>② loss.backward()         # 计算新梯度<br>③ optimizer.step()        # 更新参数<br>注意：梯度累积技术故意不清零，让小 batch 模拟大 batch，是合法用法。'
+      },
+      {
+        text: '以下哪个函数可以将 PyTorch Tensor 转为 NumPy 数组？',
+        type: 'code', level: 'easy',
+        code: 'x = torch.tensor([1.0, 2.0, 3.0])',
+        options: ['x.to_numpy()', 'x.numpy()', 'np.array(x)', 'x.detach().numpy()（CPU tensor 可直接 .numpy()）'],
+        answer: 3,
+        explanation: '<strong>✅ .detach().numpy()</strong> 是最安全的写法。<br>如果 tensor requires_grad=True，必须先 .detach() 切断计算图，再 .numpy()。对于普通 CPU tensor（无梯度），直接 .numpy() 也可以。GPU tensor 需要先 .cpu().detach().numpy()。'
+      },
+      {
+        text: 'view() 和 reshape() 的区别是什么？',
+        type: 'theory', level: 'medium',
+        options: [
+          '两者完全相同，可以互换使用',
+          'view() 要求张量内存连续，不连续时会报错；reshape() 自动处理不连续情况',
+          'reshape() 要求张量内存连续，view() 更灵活',
+          'view() 只用于 1D 张量，reshape() 用于多维张量'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ view() 要求内存连续，reshape() 更灵活。</strong><br>view() 在内存不连续（如 transpose 后）时抛出错误，需先 .contiguous()。reshape() 内部自动判断：若可以返回 view 就返回，否则复制数据。推荐日常用 reshape()，需要性能保证时用 view()+contiguous()。'
+      },
+      {
+        text: '以下代码输出是什么？\n\na = torch.ones(3, 4)\nb = a.T\nprint(b.shape)',
+        type: 'code', level: 'easy',
+        code: 'a = torch.ones(3, 4)\nb = a.T\nprint(b.shape)',
+        options: ['torch.Size([3, 4])', 'torch.Size([4, 3])', 'torch.Size([12])', '报错'],
+        answer: 1,
+        explanation: '<strong>✅ torch.Size([4, 3])</strong><br>.T 是转置操作，将 (3, 4) 矩阵变为 (4, 3)。注意：转置后张量内存不连续，直接 .view() 会报错，需先 .contiguous()。'
+      },
+      {
+        text: 'DataLoader 中 shuffle=True 的作用是？',
+        type: 'theory', level: 'easy',
+        options: [
+          '对数据进行随机裁剪',
+          '每个 epoch 开始时随机打乱数据顺序',
+          '随机丢弃部分训练样本',
+          '并行加载数据'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ shuffle=True 在每个 epoch 开始时打乱数据。</strong> 打乱的重要性：防止模型记住数据顺序、打破批次内样本的相关性、有助于更好的收敛。训练集通常设 shuffle=True，验证/测试集设 shuffle=False（需要可复现结果）。'
+      }
+    ]
+  },
+  {
+    id: 'pytorch-advanced',
+    name: 'PyTorch 进阶',
+    icon: '⚡',
+    tag: 'hard',
+    questions: [
+      {
+        text: '实现一个简单的 Attention 机制，以下代码的正确实现是？',
+        type: 'code', level: 'hard',
+        code: 'def attention(Q, K, V):\n    d_k = Q.size(-1)\n    # 计算注意力分数并输出\n    scores = ???\n    attn = ???\n    output = ???\n    return output',
+        options: [
+          'scores = Q @ K; attn = F.softmax(scores, dim=-1); output = attn @ V',
+          'scores = Q @ K.T / d_k**0.5; attn = F.softmax(scores, dim=-1); output = attn @ V',
+          'scores = (Q @ K.transpose(-2, -1)) / (d_k ** 0.5); attn = F.softmax(scores, dim=-1); output = attn @ V',
+          'scores = torch.dot(Q, K); attn = torch.sigmoid(scores); output = attn * V'
+        ],
+        answer: 2,
+        explanation: '<strong>✅ 正确的 Scaled Dot-Product Attention：</strong><br>① K.transpose(-2, -1)：转置 K 的最后两维（适配 batch）<br>② 除以 √d_k：缩放防止点积过大导致 softmax 梯度消失<br>③ dim=-1 上做 softmax：对 key 维度归一化<br><div class="exp-code">def attention(Q, K, V):\n    d_k = Q.size(-1)\n    scores = Q @ K.transpose(-2, -1) / d_k**0.5\n    attn = F.softmax(scores, dim=-1)\n    return attn @ V</div>'
+      },
+      {
+        text: '以下代码中，梯度检查点（Gradient Checkpointing）的作用是？',
+        type: 'code', level: 'hard',
+        code: 'from torch.utils.checkpoint import checkpoint\n\noutput = checkpoint(my_module, input)',
+        options: [
+          '将模型权重保存到磁盘',
+          '牺牲速度（约33%更慢）换取显存（不存储中间激活值，反向时重新计算）',
+          '将前向计算在 CPU 上运行以节省 GPU 显存',
+          '自动混合精度（FP16/BF16）计算'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ Gradient Checkpointing 用时间换空间。</strong> 标准反向传播需存所有前向激活值，显存 O(n)。Checkpoint 只存入口激活，反向传播时重新运行前向计算，显存降至 O(√n)，速度约慢 33%。训练大模型（LLaMA、GPT）时常配合使用。'
+      },
+      {
+        text: '以下训练代码中，AMP（自动混合精度）的正确使用方式是？',
+        type: 'code', level: 'medium',
+        code: '# 哪种写法正确？',
+        options: [
+          'model = model.half(); loss.backward()',
+          'with autocast(): loss = model(x); loss.backward(); scaler.scale(loss).backward()',
+          'with autocast(): loss = model(x)\nscaler.scale(loss).backward()\nscaler.step(optimizer)\nscaler.update()',
+          'model = model.to(torch.bfloat16); loss.backward()'
+        ],
+        answer: 2,
+        explanation: '<strong>✅ AMP 正确姿势：</strong><br><div class="exp-code">scaler = torch.cuda.amp.GradScaler()\nfor batch in loader:\n    optimizer.zero_grad()\n    with torch.autocast(device_type="cuda"):\n        loss = model(x)          # FP16 前向\n    scaler.scale(loss).backward()  # 缩放梯度\n    scaler.step(optimizer)          # 更新参数\n    scaler.update()                 # 调整缩放因子</div>GradScaler 防止 FP16 梯度下溢。'
+      },
+      {
+        text: '以下代码中，nn.Module 的 forward() 实现，下面哪段会导致梯度不流通？',
+        type: 'code', level: 'hard',
+        code: '# 哪段代码会切断梯度？',
+        options: [
+          'x = self.linear(x)',
+          'x = x.detach(); x = self.linear(x)',
+          'with torch.no_grad(): pass  # 在 forward 外部',
+          'x = F.relu(self.linear(x))'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ .detach() 会切断计算图。</strong> detach() 创建一个新张量，与原计算图断开，不会有梯度回传到 detach() 之前的操作。常用场景：截断梯度（如 Stop-Gradient）、将 tensor 转为 numpy。在 forward 中错误 detach 是梯度不更新的常见 Bug。'
+      },
+      {
+        text: '什么是 Hooks，以下代码注册了什么类型的 Hook？',
+        type: 'code', level: 'hard',
+        code: 'def hook_fn(module, input, output):\n    print(output.shape)\n\nlayer = nn.Linear(4, 8)\nlayer.register_forward_hook(hook_fn)',
+        options: [
+          '反向传播 Hook，在梯度计算时触发',
+          '前向传播 Hook，在该层前向计算完成后触发',
+          '参数初始化 Hook',
+          '这段代码会报错'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ register_forward_hook 在前向传播后触发。</strong> PyTorch Hooks 三种类型：<br>• register_forward_hook: 前向后，可获取/修改 output<br>• register_forward_pre_hook: 前向前，可修改 input<br>• register_backward_hook / register_full_backward_hook: 反向传播时<br>常用于调试（打印激活值）、特征提取（不修改原始代码）、梯度裁剪。'
+      },
+      {
+        text: '使用 DataParallel 和 DistributedDataParallel（DDP）的主要区别是？',
+        type: 'theory', level: 'hard',
+        options: [
+          'DP 用于多机多卡，DDP 用于单机多卡',
+          'DP 单进程多线程有 GIL 瓶颈，DDP 多进程无 GIL，通信效率更高，是推荐方式',
+          'DDP 只支持模型并行，DP 支持数据并行',
+          '两者没有性能差异，只是 API 不同'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ DDP 是推荐的多 GPU 训练方式。</strong><br>• DataParallel: 单进程，主 GPU 做梯度汇总有瓶颈，GIL 限制并行<br>• DDP: 多进程，每进程一块 GPU，用 NCCL 做 AllReduce，无 GIL 限制，通信效率高，支持多机多卡<br>最佳实践：即使单机多卡也用 DDP（torchrun 或 torch.distributed.launch 启动）。'
+      },
+      {
+        text: '以下代码实现的是什么？',
+        type: 'code', level: 'medium',
+        code: 'class TransformerBlock(nn.Module):\n    def __init__(self, d_model, nhead):\n        super().__init__()\n        self.attn = nn.MultiheadAttention(d_model, nhead)\n        self.ffn = nn.Sequential(\n            nn.Linear(d_model, 4*d_model),\n            nn.GELU(),\n            nn.Linear(4*d_model, d_model)\n        )\n        self.norm1 = nn.LayerNorm(d_model)\n        self.norm2 = nn.LayerNorm(d_model)\n\n    def forward(self, x):\n        attn_out, _ = self.attn(x, x, x)\n        x = self.norm1(x + attn_out)   # ①\n        ffn_out = self.ffn(x)\n        x = self.norm2(x + ffn_out)    # ②\n        return x',
+        options: [
+          '标准 Transformer 编码器块（Post-LN），Attention + FFN 各带残差连接和 LayerNorm',
+          'LSTM 单元，带门控机制',
+          'Transformer 解码器块，带 Cross-Attention',
+          '卷积特征提取块'
+        ],
+        answer: 0,
+        explanation: '<strong>✅ 标准 Transformer Encoder Block（Post-LayerNorm）。</strong><br>结构：① Self-Attention + 残差 + LN → ② FFN（4倍扩展→GELU→收缩）+ 残差 + LN。<br>注意 ① ② 是 Post-LN（先残差再 LN）。现代 LLM 多用 Pre-LN（先 LN 再 Attention/FFN），训练更稳定：<br><code>x = x + attn(norm1(x))\nx = x + ffn(norm2(x))</code>'
+      },
+      {
+        text: '模型保存时，state_dict() 和直接 pickle 整个模型的区别？',
+        type: 'theory', level: 'medium',
+        options: [
+          '两者完全等价，没有区别',
+          'state_dict() 只保存参数，更轻量可移植；直接 pickle 保存整个对象图，换代码路径会报错',
+          '直接 pickle 更安全，state_dict() 可能丢失参数',
+          'state_dict() 只能保存 CPU 模型'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ 推荐用 state_dict()。</strong><br>• state_dict(): 只保存 OrderedDict {名称: 参数张量}，不依赖类定义，可移植<br>• 直接 torch.save(model): 序列化整个 Python 对象，包含类引用，重构时需要相同的代码结构，路径变化会报错<br>最佳实践：<div class="exp-code">torch.save(model.state_dict(), "model.pt")\n# 加载\nmodel.load_state_dict(torch.load("model.pt"))</div>'
+      }
+    ]
+  },
+  {
+    id: 'llm-finetuning',
+    name: '微调与部署',
+    icon: '🚀',
+    tag: 'medium',
+    questions: [
+      {
+        text: 'QLoRA 相比 LoRA 的改进是什么？',
+        type: 'theory', level: 'hard',
+        options: [
+          'QLoRA 增加了更多 Adapter 层',
+          'QLoRA 在 LoRA 基础上对基础模型做 4-bit 量化（NF4），大幅减少显存占用',
+          'QLoRA 使用更大的秩（rank）提升性能',
+          'QLoRA 是 LoRA 的量化推理版本，不用于训练'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ QLoRA = 4-bit 量化基础模型 + LoRA。</strong> 技术要点：①NF4（NormalFloat4）量化基础模型权重；②double quantization 进一步压缩量化常数；③ LoRA 适配器保持 BF16。效果：可在单张 24GB GPU 上微调 65B 模型，性能接近全精度 LoRA。Hugging Face 的 peft + bitsandbytes 库支持直接使用。'
+      },
+      {
+        text: 'Prompt Engineering 中，Few-Shot 和 Zero-Shot 的区别是？',
+        type: 'theory', level: 'easy',
+        options: [
+          'Few-Shot 需要微调模型，Zero-Shot 不需要',
+          'Zero-Shot 直接描述任务；Few-Shot 在 prompt 中提供若干示例（examples）',
+          'Few-Shot 使用更短的 prompt',
+          'Zero-Shot 精度更高，Few-Shot 只用于特殊场景'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ Few-Shot 在 prompt 中给出示例。</strong><br>• Zero-Shot: "将以下英文翻译为中文：Hello"<br>• One-Shot: 给 1 个示例<br>• Few-Shot: 给 2-10 个示例（格式：Input → Output 的示范）<br>Chain-of-Thought (CoT) 是进阶技术，让模型在示例中展示推理过程，提升复杂推理任务效果。'
+      },
+      {
+        text: 'RAG（检索增强生成）的工作流程是？',
+        type: 'theory', level: 'medium',
+        options: [
+          '先生成，再用检索结果修正',
+          '用户 query → 向量检索相关文档 → 文档 + query 拼接为 prompt → LLM 生成答案',
+          '用向量数据库替代 LLM 的参数记忆',
+          '先微调 LLM 记住知识库，再删除知识库'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ RAG 标准流程：Retrieve → Augment → Generate。</strong><br>① Indexing: 知识库文档切分 → Embedding → 存入向量数据库（如 FAISS、Chroma）<br>② Retrieval: 用户 query → Embedding → ANN 相似搜索 → Top-K 文档<br>③ Generation: [System + 检索文档 + 用户问题] 构成 prompt → LLM 生成<br>优点：无需重训、知识可实时更新、减少幻觉。'
+      },
+      {
+        text: '模型量化（Quantization）中，INT8 量化的主要目的是？',
+        type: 'theory', level: 'medium',
+        options: [
+          '提高模型精度',
+          '将 FP32/FP16 权重压缩为 INT8，减少显存占用和推理延迟',
+          '将模型转换为 ONNX 格式',
+          '增加模型层数以提升容量'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ 量化以精度换速度/显存。</strong><br>• FP32 → INT8：显存减少 4x，推理速度通常提升 2-4x<br>• 分类：训练后量化（PTQ）简单快速；量化感知训练（QAT）精度更高<br>• LLM 常用：GPTQ、AWQ（4-bit）；llama.cpp 支持 Q4_K_M 等格式<br>精度损失：通常 <1%，但对数学推理等任务影响较大。'
+      },
+      {
+        text: '以下哪个是 vLLM 的核心优化技术？',
+        type: 'theory', level: 'hard',
+        options: [
+          '使用 CPU 进行推理以降低成本',
+          'PagedAttention：将 KV Cache 分页管理，类似操作系统虚拟内存，提升显存利用率和吞吐量',
+          '将模型权重压缩为 1-bit',
+          '通过蒸馏将 LLM 压缩为小模型再推理'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ vLLM 的 PagedAttention 革新了 LLM 推理。</strong> 传统 KV Cache 预分配最大序列长度的连续内存，浪费严重。PagedAttention 借鉴 OS 分页：KV Cache 分成固定大小的 page，按需分配，不同请求的 page 可以不连续，还支持 prefix sharing（相同 system prompt 共享 KV Cache）。结果：吞吐量提升 2-4x，显存利用率接近 100%。'
+      },
+      {
+        text: '微调时，如何判断是否发生了灾难性遗忘（Catastrophic Forgetting）？',
+        type: 'theory', level: 'hard',
+        options: [
+          '模型在新任务上 loss 不下降',
+          '微调后模型在原有通用能力（如常识推理、语言生成）上显著退化',
+          '模型权重变为 NaN',
+          '模型输出长度变短'
+        ],
+        answer: 1,
+        explanation: '<strong>✅ 灾难性遗忘指微调破坏了预训练能力。</strong> 表现：在下游任务 A 上性能提升，但通用基准（MMLU、HellaSwag等）大幅下降，甚至语言流畅性下降。缓解方法：①LoRA/Adapter（只训练小部分参数）；②小学习率+学习率 warmup；③混合原始数据（Replay）；④EWC（弹性权重固化）惩罚重要参数变化。'
+      }
+    ]
+  }
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let currentModule = null;
+let questions = [];
+let currentIdx = 0;
+let answered = false;
+let stats = { total: 0, correct: 0, wrong: 0 };
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function updateStats() {
+  document.getElementById('statTotal').textContent = stats.total;
+  document.getElementById('statCorrect').textContent = stats.correct;
+  document.getElementById('statWrong').textContent = stats.wrong;
+  document.getElementById('statRate').textContent = stats.total > 0
+    ? Math.round(stats.correct / stats.total * 100) + '%' : '—';
+}
+
+function renderModules() {
+  const grid = document.getElementById('moduleGrid');
+  grid.innerHTML = MODULES.map(m => `
+    <div class="module-btn${currentModule?.id === m.id ? ' active' : ''}" onclick="startModule('${m.id}')">
+      <div class="icon">${m.icon}</div>
+      <div class="name">${m.name}</div>
+      <div class="count">${m.questions.length} 题</div>
+      <div><span class="tag ${m.tag}">${m.tag === 'easy' ? '入门' : m.tag === 'medium' ? '进阶' : '高阶'}</span></div>
+    </div>
+  `).join('');
+}
+
+function startModule(id) {
+  currentModule = MODULES.find(m => m.id === id);
+  questions = shuffle(currentModule.questions);
+  currentIdx = 0;
+  answered = false;
+  renderModules();
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const area = document.getElementById('quizArea');
+  if (currentIdx >= questions.length) {
+    renderResult();
+    return;
+  }
+  const q = questions[currentIdx];
+  const pct = Math.round(currentIdx / questions.length * 100);
+
+  area.innerHTML = `
+    <div class="progress-wrap">
+      <div class="progress-info">
+        <span>${currentModule.name}</span>
+        <span>${currentIdx + 1} / ${questions.length}</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    </div>
+    <div class="question-card" id="qCard">
+      <div class="q-meta">
+        <span class="q-num">第 ${currentIdx + 1} 题</span>
+        <span class="badge ${q.type}">${q.type === 'code' ? '💻 代码题' : '📖 理论题'}</span>
+        <span class="badge ${q.level}">${{easy:'入门', medium:'进阶', hard:'高阶'}[q.level]}</span>
+      </div>
+      <div class="q-text">${q.text.split('\n')[0]}</div>
+      ${q.code ? `<div class="q-code">${escHtml(q.code)}</div>` : ''}
+      <div class="options" id="optList">
+        ${q.options.map((opt, i) => `
+          <button class="option" id="opt${i}" onclick="selectOption(${i})">
+            <span class="opt-key">${['A','B','C','D'][i]}</span>
+            <span class="opt-text">${opt}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div id="expArea"></div>
+      <div class="action-row" id="actionRow" style="display:none">
+        <button class="btn btn-primary" onclick="nextQuestion()">下一题 →</button>
+        <button class="btn btn-ghost" onclick="startModule('${currentModule.id}')">重新开始模块</button>
+      </div>
+    </div>
+  `;
+  answered = false;
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function selectOption(idx) {
+  if (answered) return;
+  answered = true;
+  const q = questions[currentIdx];
+  const correct = q.answer === idx;
+
+  // Disable all options
+  q.options.forEach((_, i) => {
+    const el = document.getElementById('opt' + i);
+    el.classList.add('disabled');
+    if (i === q.answer) el.classList.add('correct');
+    else if (i === idx && !correct) el.classList.add('wrong');
+  });
+
+  // Update stats
+  stats.total++;
+  if (correct) stats.correct++; else stats.wrong++;
+  updateStats();
+
+  // Show explanation
+  const expArea = document.getElementById('expArea');
+  expArea.innerHTML = `<div class="explanation ${correct ? '' : 'wrong-exp'}">
+    ${correct ? '🎉 ' : '❌ '}${q.explanation}
+  </div>`;
+
+  // Show next button
+  document.getElementById('actionRow').style.display = 'flex';
+}
+
+function nextQuestion() {
+  currentIdx++;
+  answered = false;
+  renderQuestion();
+}
+
+function renderResult() {
+  const rate = Math.round(stats.correct / stats.total * 100);
+  let emoji = rate >= 80 ? '🏆' : rate >= 60 ? '💪' : '📚';
+  let msg = rate >= 80 ? '太强了！' : rate >= 60 ? '继续加油！' : '多刷几遍吧！';
+  const area = document.getElementById('quizArea');
+  area.innerHTML = `
+    <div class="result-card">
+      <div style="font-size:4rem">${emoji}</div>
+      <h2 style="margin-top:1rem">${currentModule.name} 完成！</h2>
+      <div class="result-score">${rate}%</div>
+      <div class="result-label">${msg}</div>
+      <div class="result-breakdown">
+        <div class="breakdown-item">
+          <div class="breakdown-val" style="color:var(--text)">${questions.length}</div>
+          <div class="breakdown-lbl">本模块题数</div>
+        </div>
+        <div class="breakdown-item">
+          <div class="breakdown-val" style="color:var(--green)">${questions.filter((_,i) => i < questions.length).length}</div>
+          <div class="breakdown-lbl">答对</div>
+        </div>
+        <div class="breakdown-item">
+          <div class="breakdown-val" style="color:var(--yellow)">${stats.total}</div>
+          <div class="breakdown-lbl">累计已答</div>
+        </div>
+      </div>
+      <div class="action-row" style="justify-content:center">
+        <button class="btn btn-primary" onclick="startModule('${currentModule.id}')">再刷一遍</button>
+        <button class="btn btn-ghost" onclick="showWelcome()">选择其他模块</button>
+      </div>
+    </div>
+  `;
+}
+
+function showWelcome() {
+  currentModule = null;
+  renderModules();
+  document.getElementById('quizArea').innerHTML = `
+    <div class="welcome">
+      <h2>选择一个模块开始刷题 👆</h2>
+      <p>涵盖 LLM 理论基础、前沿技术、PyTorch 基础与进阶代码题，含详细解析</p>
+    </div>
+  `;
+}
+
+// Init
+renderModules();
+updateStats();
+document.getElementById('quizArea').innerHTML = `
+  <div class="welcome">
+    <h2>选择一个模块开始刷题 👆</h2>
+    <p>涵盖 LLM 理论基础、前沿技术、PyTorch 基础与进阶代码题，含详细解析</p>
+  </div>
+`;
+</script>
+</body>
+</html>
